@@ -1,3 +1,10 @@
+## 1.0.12 2026-12-21 <code at nfrastack dot com>
+
+   ### Added
+      - VaultWarden 1.38.0
+      - VaultWarden Web Gui 2026.11.5
+
+
 ## 1.0.11 2026-10-06 <code at nfrastack dot com>
 
    ### Added

@@ -18,9 +18,9 @@ LABEL \
         org.opencontainers.image.licenses="MIT"
 
 ARG \
-    VAULTWARDEN_VERSION="1.37.4" \
+    VAULTWARDEN_VERSION="1.38.0" \
     VAULTWARDEN_REPO_URL="https://github.com/dani-garcia/vaultwarden" \
-    VAULTWARDEN_WEBVAULT_VERSION="v2026.7.0+0" \
+    VAULTWARDEN_WEBVAULT_VERSION="v2026.11.5+0" \
     VAULTWARDEN_WEBVAULT_REPO_URL="https://github.com/vaultwarden/vw_web_builds" \
     RUST_VERSION="stable"
 
