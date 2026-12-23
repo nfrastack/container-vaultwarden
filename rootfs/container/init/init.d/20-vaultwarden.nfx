@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[init]
+name = 20-vaultwarden
+manifest_version = 1
+run = sequential
+
+[step.bootstrap_filesystem]
+op = call
+func = vaultwarden_bootstrap_filesystem
+on-fail = exit
+
+[step.configure_application]
+op = call
+func = vaultwarden_configure_application
+on-fail = warn
+
+[step.configure_proxy]
+op = call
+func = vaultwarden_configure_proxy
+on-fail = warn

@@ -22,8 +22,9 @@ ARG \
     VAULTWARDEN_REPO_URL="https://github.com/dani-garcia/vaultwarden" \
     VAULTWARDEN_WEBVAULT_VERSION="v2026.11.5+0" \
     VAULTWARDEN_WEBVAULT_REPO_URL="https://github.com/vaultwarden/vw_web_builds" \
-    RUST_VERSION="stable"
-
+    RUST_VERSION="stable" \
+ \
+    GIT_SHA
 COPY CHANGELOG.md /usr/src/container/CHANGELOG.md
 COPY LICENSE /usr/src/container/LICENSE
 COPY README.md /usr/src/container/README.md
@@ -35,6 +36,7 @@ ENV \
 COPY build-assets /build-assets
 
 RUN echo "" && \
+    set -a && \
     BUILD_ENV=" \
                 ENABLE_NGINX=FALSE \
                 NGINX_SITE_ENABLED=vaultwarden \
@@ -61,21 +63,22 @@ RUN echo "" && \
                                   " \
                                   && \
     \
-    source /container/base/functions/container/build && \
-    container_build_log image && \
-    create_user vaultwarden 1000 vaultwarden 1000 /dev/null && \
-    package update && \
-    package upgrade && \
-    package install \
+
+    nfx build log image && \
+    nfx user add --uid 1000 --gid 1000 --group vaultwarden --home /dev/null --shell /sbin/nologin vaultwarden && \
+    nfx package update && \
+    nfx package upgrade && \
+    nfx package install \
                         VAULTWARDEN_BUILD_DEPS \
                         VAULTWARDEN_WEBVAULT_BUILD_DEPS \
                         VAULTWARDEN_RUN_DEPS \
                         && \
-    \
-    clone_git_repo "${VAULTWARDEN_REPO_URL}" "${VAULTWARDEN_VERSION}" && \
-    package build rust "${RUST_VERSION}" buildtime && \
-    build_assets /build-assets/vaultwarden/src "${GIT_REPO_VAULTWARDEN}" && \
-    build_assets scripts /build-assets/vaultwarden/scripts && \
+    eval "$(nfx build repo clone "${VAULTWARDEN_REPO_URL}" "${VAULTWARDEN_VERSION}")" && \
+    cd "${GIT_REPO_SRC_VAULTWARDEN}" && \
+    nfx package build rust "${RUST_VERSION}" buildtime && \
+    export PATH="/root/.cargo/bin:${PATH}" && \
+    nfx build assets /build-assets/vaultwarden/src "${GIT_REPO_SRC_VAULTWARDEN}" && \
+    nfx build assets scripts /build-assets/vaultwarden/scripts && \
     touch \
             build.rs \
             src/main.rs \
@@ -89,22 +92,23 @@ RUN echo "" && \
     cp -aR /usr/src/vaultwarden/target/release/vaultwarden /app && \
     mkdir -p /container/data/vaultwarden/ && \
     cp -aR .env.template /container/data/vaultwarden/env.options && \
-    container_build_log add "Vaultwarden" "${VAULTWARDEN_VERSION}" "${VAULTWARDEN_REPO_URL}" && \
-    \
-    clone_git_repo "${VAULTWARDEN_WEBVAULT_REPO_URL}" "${VAULTWARDEN_WEBVAULT_VERSION}" /usr/src/vaultwarden_webvault && \
-    \
-    build_assets /build-assets/vaultwarden_webvault/src "${GIT_REPO_VAULTWARDEN_WEBVAULT}" && \
-    build_assets scripts /build-assets/vaultwarden_webvault/scripts && \
+    nfx build log add "Vaultwarden" "${VAULTWARDEN_VERSION}" "${VAULTWARDEN_REPO_URL}" && \
+    nfx build repo clone "${VAULTWARDEN_WEBVAULT_REPO_URL}" "${VAULTWARDEN_WEBVAULT_VERSION}" /usr/src/vaultwarden_webvault && \
+    cd /usr/src/vaultwarden_webvault && \
+    nfx build assets /build-assets/vaultwarden_webvault/src /usr/src/vaultwarden_webvault && \
+    nfx build assets scripts /build-assets/vaultwarden_webvault/scripts && \
     npm ci && \
     cd /usr/src/vaultwarden_webvault/apps/web && \
     npm run dist:oss:selfhost && \
     cp -aR /usr/src/vaultwarden_webvault/apps/web/build /app/web-vault && \
-    container_build_log add "Vaultwarden Web Vault" "${VAULTWARDEN_WEBVAULT_VERSION}" "${VAULTWARDEN_WEBVAULT_REPO_URL}" && \
+    nfx build log add "Vaultwarden Web Vault" "${VAULTWARDEN_WEBVAULT_VERSION}" "${VAULTWARDEN_WEBVAULT_REPO_URL}" && \
     \
-    package remove \
+    nfx package remove \
                     VAULTWARDEN_BUILD_DEPS \
                     VAULTWARDEN_WEBVAULT_BUILD_DEPS \
                     && \
-    package cleanup
+    nfx package cleanup && \
+    nfx build sbom snapshot
 
 COPY rootfs /
+

@@ -1,0 +1,56 @@
+# Pilot service manifest for Vaultwarden.
+# Faithful translation of run/available/20-vaultwarden/run:
+#   everything below only applies when SETUP_TYPE=auto (the run script
+#   skips DB/translate setup otherwise and just execs);
+#   DATABASE_URL assembled per DB_TYPE (mariadb|mysql, postgres*, sqlite*);
+#   NOTE: the both|console branch never exported USE_SYSLOG (shell var
+#   only), so no entry here — effective env leaves it unset, exactly as
+#   today. translate_options runs after the case blocks, hence last.
+# Validate: container manifest <this dir> (with container env loaded).
+[service]
+command = /app/vaultwarden
+user = vaultwarden
+name = Vaultwarden
+version_from = buildlog:Vaultwarden
+
+[log]
+type = console
+prefix = [vaultwarden]
+
+[if:${SETUP_TYPE,,}=auto,lower(DB_TYPE)=mariadb]
+DATABASE_URL = mysql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(DB_TYPE)=mysql]
+DATABASE_URL = mysql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(DB_TYPE)=postgres*]
+DATABASE_URL = postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(DB_TYPE)=sqlite*]
+DATABASE_URL = ${DB_SQLITE_PATH%/}/${DB_SQLITE_NAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(LOG_TYPE)=file]
+USE_SYSLOG = false
+log.type = file
+log.path = ${LOG_PATH%/}/${LOG_FILE_BASENAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(LOG_TYPE)=both]
+log.type = both
+log.path = ${LOG_PATH%/}/${LOG_FILE_BASENAME}
+
+[if:${SETUP_TYPE,,}=auto,lower(LOG_TYPE)=syslog]
+USE_SYSLOG = true
+
+[if:${SETUP_TYPE,,}=auto]
+LOG_FILE = ${LOG_PATH%/}/${LOG_FILE}
+RSA_KEY_FILENAME = ${JWT_PATH%/}/${JWT_BASE_FILE}
+translate = /container/defaults/20-vaultwarden
+
+[if:ENABLE_WEBVAULT=true]
+svc.version_extra_from = buildlog:Vaultwarden Web Vault
+
+[if:WEB_VAULT_ENABLED=true]
+svc.version_extra_from = buildlog:Vaultwarden Web Vault
+
+[restart]
+restarts = 0

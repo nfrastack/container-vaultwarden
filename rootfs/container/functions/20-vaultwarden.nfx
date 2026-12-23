@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[func.vaultwarden_bootstrap_filesystem]
+[func.vaultwarden_bootstrap_filesystem.body.dirs]
+op = create_folder
+path = ${DATA_PATH},${ATTACHMENTS_PATH},${ICON_CACHE_PATH},${JWT_PATH},${SENDS_PATH},${TEMPLATES_PATH},${TMP_PATH}
+owner = vaultwarden:vaultwarden
+mode = 750
+on-fail = exit
+
+[func.vaultwarden_bootstrap_filesystem.body.logdir]
+[if:${LOG_TYPE,,}=file]
+[if:${LOG_LEVEL,,}!=off]
+op = create_folder
+path = ${LOG_PATH}
+owner = vaultwarden:vaultwarden
+mode = 775
+on-fail = warn
+
+[func.vaultwarden_bootstrap_filesystem.body.sqlite]
+[if:${DB_TYPE,,}=sqlite*]
+op = create_folder
+path = ${DB_SQLITE_PATH}
+owner = vaultwarden:vaultwarden
+mode = 700
+on-fail = warn
+
+[func.vaultwarden_configure_application]
+[func.vaultwarden_configure_application.body.secrets]
+op = transform_var
+from = file
+vars = DB_TYPE
+
+[func.vaultwarden_configure_application.body.maria]
+[if:${SETUP_TYPE,,}=auto]
+[if:${DB_TYPE,,}=maria*]
+[if:${DB_TYPE,,}=mysql]
+op = require
+var = DB_HOST
+message = DB_HOST is required for MariaDB/MySQL
+
+[func.vaultwarden_configure_application.body.postgres]
+[if:${SETUP_TYPE,,}=auto]
+[if:${DB_TYPE,,}=postgres*]
+op = require
+var = DB_HOST
+message = DB_HOST is required for PostgreSQL
+
+[func.vaultwarden_configure_application.body.manual]
+[if:${SETUP_TYPE,,}!=auto]
+op = message
+level = notice
+text = Manual Mode Activated
+
+[func.vaultwarden_configure_proxy]
+[if:ENABLE_NGINX=true]
+[func.vaultwarden_configure_proxy.body.template]
+op = update_template
+files = /container/data/nginx/proxy-vaultwarden.conf
+vars = LISTEN_PORT
+on-fail = warn
+
+[func.vaultwarden_configure_proxy.body.admin-head]
+op = write_file
+file = /container/data/nginx/location/admin.conf
+owner = root:root
+mode = 0644
+text = location /admin {
+on-fail = warn
+
+[func.vaultwarden_configure_proxy.body.admin-loop]
+op = loop
+from = list:${WEBVAULT_ADMIN_ALLOWED_IPS}
+item = ALLOWED
+[func.vaultwarden_configure_proxy.body.admin-loop.body.allow]
+op = write_file
+file = /container/data/nginx/location/admin.conf
+owner = root:root
+append = true
+text =     allow ${ALLOWED};
+on-fail = warn
+
+[func.vaultwarden_configure_proxy.body.admin-tail]
+op = write_file
+file = /container/data/nginx/location/admin.conf
+owner = root:root
+append = true
+text =     deny all;
+text =     include /container/data/nginx/proxy-vaultwarden.conf;
+text = }
+on-fail = warn
